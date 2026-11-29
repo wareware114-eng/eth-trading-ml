@@ -1,57 +1,102 @@
-# ETH Trading ML — MVP
+# ETH Trading ML — 研究結果サマリ
 
-ETH専用MLモデルのMVP。設計書 `ETH__ML.pdf` の 10章・11章に準拠。
-いきなりMoEには行かず、LightGBMベースラインで基準性能を確立する。
+ETH専用の機械学習トレーディング研究プロジェクト。
+**ステータス: 研究フェーズ完了 (2026-11-30、一区切り)。** 本書が全体の入口であり、
+現行モデルの仕様は `docs/MODEL_SPEC.md` が唯一の正である。
 
-## MVP仕様 (11章)
-- 対象: ETH/USD 現物 1時間足, 2020年以降 (設定で変更可)
-- 特徴量: OHLCV, 1hリターン/ボラ, MA/EMA, RSI, ATR, MACD, Bollinger, 出来高変化, BTCリターン
-- ターゲット: 1h先対数リターン (回帰), 上昇確率 (分類), 1h実現ボラ (副次), 4h先リターン (副次)
-- モデル: LightGBM 主軸, XGBoostは任意比較
-- 評価: Walk-Forward + Embargo, MAE/RMSE, Accuracy/Brier, 取引シミュ (Net PnL/Sharpe/MaxDD)
-- 実験管理: MLflow (未導入時はCSVログにフォールバック)
-- 保存: Parquet + Zstd, `available_at` で未来情報リーク防止
+## 結論
 
-## セットアップ
-```bash
-cd eth_trading_ml
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-```
+全ての検証 (計画v1・v2の全実験、モデル横断比較、日内検証、先行指標スキャン) を
+終えた時点で、証拠のある構成は1つだけだった。
 
-## 使い方
-```bash
-# 1) データ取得 (Binance公開API, 鍵不要 / CCXT経由)
-python -m src.data.fetch_ohlcv --symbol ETH/USDT --timeframe 1h --since 2020-01-01
+**現行ベストモデル: 日次TSMOM14ロング/フラット + HARボラ予測 (ボラ・ターゲット)**
+- 方向: 過去14日リターンがプラスならロング、否ならキャッシュ。毎週月曜に判定
+- サイズ: HAR (線形回帰) で翌日分散を予測し、目標ボラに合わせて調整
+- 機械学習モデルは含まない。方向予測MLは全モデル・全時間軸で棄却された
 
-# BTCも特徴量用に取得
-python -m src.data.fetch_ohlcv --symbol BTC/USDT --timeframe 1h --since 2020-01-01
+全期間バックテスト (2020-01〜2026-11、コスト片道15bp控除後、判定=月曜):
 
-# 2) 特徴量 + ラベル生成
-python -m src.features.build_features
+| 指標 | TSMOM14+HAR構成の方向部品 | Buy & Hold |
+|---|---|---|
+| 累積リターン | +1,404% | +1,160% |
+| Sharpe | 0.97 (判定曜日で 0.77〜1.19) | 0.86 |
+| 最大ドローダウン | -70.1% | -79.3% |
+| 前半 / 後半 Sharpe | 1.35 / 0.45 | — |
+| 直近窓 (2022-26 / 2025-26) Sharpe | 0.20 / 0.60 | — |
 
-# 3) ベースライン学習 (Walk-Forward)
-python -m src.models.train_baseline
+ボラ予測 (HAR) は QLIKE 0.413 で Naive・GARCH・LightGBM 等の全比較対象に
+統計的に有意に勝利。ただしボラ・ターゲットは Sharpe 改善ではなく
+ドローダウン制御 (削減 11.8〜13.8%) のための部品である。
 
-# 4) 推論 (JSON契約で出力)
-python -m src.inference.predict --latest
-```
+## 全実験の判定
 
-出力JSON契約 (LLM連携用):
-```json
-{"timestamp":"2026-01-01T00:00:00Z","asset":"ETH","horizon":"1h","pred_return":0.005,"up_prob":0.65,"volatility":0.01,"model_version":"mvp-lgbm-v1"}
-```
+### 計画v1 (docs/RESEARCH_PLAN.md)
 
-## ロードマップ
-- Phase 0: 環境・データ基盤 ← この雛形
-- Phase 1: 特徴量・ラベル (実装済みの最小版)
-- Phase 2: 単体モデル LightGBM/XGBoost, Walk-Forward
-- Phase 3: Expert拡張 (Trend/Volatility/Derivatives/On-chain/DeFi-L2/Cross-Asset/News)
-- Phase 4: MoE (OOF予測 + Gate)
-- Phase 5: 検証・ストレステスト
-- Phase 6: ペーパートレード・運用
+| 実験 | 判定 | 要点 |
+|---|---|---|
+| Exp.1 コスト前提の実行設計 (1h/4h) | 棄却 | ホールドアウト Sharpe -0.11 |
+| Exp.2 ボラ予測 + ボラターゲット | **採用** | HARが予測で勝利。サイジングはDD制御として部分成功 |
+| Exp.3 デリバティブ極端値 | 棄却 | 全ホライズンでCIが0を含む。tradable版は仮説と逆 |
+| Exp.4 取引所フロー (日次) | 様子見候補 | 基準は辛うじて充足もイベントスタディ有意でない |
+| Exp.5 日次モメンタム | **採用** | TSMOM14が正式ベンチマークに。日次LightGBMは完敗 |
+| Exp.6 クロスアセット | 棄却 | OOS R²<0、IC≈0 |
+| Exp.7 HAR-X (DVOL/VRP) | 棄却 | QLIKE悪化 |
 
-## 注意
-- 特徴量は必ず `available_at <= 予測時点` のものだけ使う
-- ラベル期間と重なる検証データは Embargo で除外する
-- これは研究用コードで、投資助言・実売買の保証ではない
+### 計画v2 (docs/RESEARCH_PLAN_V2.md)
+
+| 仮説 | 判定 | 要点 |
+|---|---|---|
+| H1 アンサンブルモメンタム+ボラ調整 | 棄却 | DDは減るがSharpe基準未達 (リスクのダイヤル) |
+| H2 銘柄間ファンディング・キャリー | 検証通過・**不採用** | Sharpe 1.32〜1.83と強いがETH専用マンデート外 (別枠の記録) |
+| H2-E ETH funding順位フィルタ | 棄却 | 全期間で崩壊。銘柄間効果はETH絶対予測に移転しない |
+| H3 マクロカレンダー | 棄却 | FOMC日のボラ上昇は実在するが日次モデルに組込不能 |
+| H4 オプション形状フィルタ | 棄却 | CVaR改善もSharpe低下が基準超過 |
+| H5 ステーブルコイン取引所残高 | 保留 (データ) | 無料データでは実装不可 (有料のみ) |
+| H6 手数料モメンタム | 棄却 | 増分予測力ゼロ |
+| H7 週末/RV比の条件付け | 棄却 | 効果は消滅・符号反転 |
+
+### 追加検証 (v2 第7〜9章)
+
+| 検証 | 判定 | 要点 |
+|---|---|---|
+| モデル横断ベイクオフ (7モデル×方向/ボラ) | 全モデル棄却 | ロジスティック/Ridge/RF/LightGBM/XGBoost/MLP/LSTM 全てTSMOM14とHARに敗北。ボトルネックはモデルでなくシグナル |
+| 日内: HAR-RS (セミバリアンス追加) | **採用候補** | QLIKE 0.417 (DM -2.24)。2022-26窓での判定のため全期間確認待ち |
+| 日内: 執行タイミング | 棄却 | 点推定はプラスだがCIが広く後半で符号反転 |
+| 先行指標スキャン (12候補) | 全候補なし | BTC/NASDAQ/VIX等との関係は全て「同時」。先行性は検出されず |
+
+## 文書マップ
+
+| 文書 | 位置づけ |
+|---|---|
+| **docs/MODEL_SPEC.md** | **現行唯一のモデル仕様 (v1.1)** |
+| README.md (本書) | 研究結果のサマリと入口 |
+| app/README.md | Streamlitダッシュボードの実行・デプロイ手順 |
+| docs/RESEARCH_PLAN.md / RESEARCH_PLAN_V2.md | 研究計画と判定の記録 (履歴文書) |
+| docs/literature_review.md / docs/folk_wisdom_review.md | 文献調査・通説検証の記録 (履歴文書) |
+| docs/COLAB.md | 研究の再実行手順 (Google Colab + Drive方式) |
+| experiments/*.json | 各実験の結果データ |
+
+## ディレクトリ構成
+
+- `app/` — Streamlitダッシュボード (現行モデルのモニタ。再計算方式で永続化不要)
+- `src/evaluation/`, `src/models/` — 各実験の実装 (ファイル名が実験IDと対応)
+- `src/data/` — データ取得 (Binance Vision公開アーカイブ + キャッシュ)
+- `notebooks/03_colab_drive.ipynb` — 研究一括実行用 (Drive方式)
+- `docs/` — 上記の文書群
+
+## 動かし方
+
+- 現在のシグナル確認: `streamlit run app/streamlit_app.py` (詳細は app/README.md)
+- 研究の再現: Google Colab で `notebooks/03_colab_drive.ipynb` (詳細は docs/COLAB.md)
+
+## 残っている候補・次のステップ
+
+1. HAR-RS の全期間 (2020〜) 確認 — 次回Colab実行時。確認できれば仕様を v1.2 に改訂
+2. Exp.4 様子見候補の追認 — 独立した期間での再現待ち
+3. Streamlit Cloud へデプロイしての forward 観察 (ペーパーでの実時間検証)
+
+## 数値についての注記
+
+性能値は単純リターン会計・コスト控除後。初期に報告された値 (+599% / Sharpe 0.78 /
+Buy&Hold +1.4%) には集計方式の歪みがあり、MODEL_SPEC.md 6.3節の訂正を正とする。
+採用/棄却の判定は同一条件内の比較で行われており、訂正による変更はない。

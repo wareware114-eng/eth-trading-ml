@@ -1,4 +1,7 @@
 # Ethereum/Crypto Return Prediction — Folk Wisdom Fact-Check & New Hypotheses
+
+> **【調査記録】** 2026-11-29 時点の文献調査・通説検証の記録です。
+> 現行モデルの仕様は `docs/MODEL_SPEC.md`、研究結果の要約は `README.md` を参照してください。
 Date: 2026-11-29 (all web sources read this date, via web index unless noted). Prior project context: REJECTED — 1h ML direction, funding/basis extreme reversals, cross-asset lagged spillover into ETH, DVOL/VRP additions to HAR. CONFIRMED — daily 14-day TS momentum (long/flat), HAR vol forecasting. Focus daily/weekly.
 
 ## Summary

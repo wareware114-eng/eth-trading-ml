@@ -1,5 +1,8 @@
 # Machine Learning for ETH / Crypto Price, Return & Volatility Prediction — Evidence-Based Literature Review
 
+> **【調査記録】** 2026-11-29 時点の文献調査・通説検証の記録です。
+> 現行モデルの仕様は `docs/MODEL_SPEC.md`、研究結果の要約は `README.md` を参照してください。
+
 **Date:** 2026-11-29 (research run). **Scope:** Peer-reviewed papers and reputable preprints (arXiv, SSRN, BIS, journals) prioritised; blogs/industry used only for data-availability or as explicitly-flagged weak evidence.
 **Project baseline to interpret:** ETH/USDT 1h OHLCV from 2020, LightGBM regression + classification, walk-forward. Classifier direction accuracy 52.6%, regression sign accuracy 49.5%, Brier score worse than a constant forecast, rank correlation ≈ 0, naive hourly long/flat loses all capital after 0.15% per-trade costs, ~16,500 trades, average holding 1–2 h.
 
