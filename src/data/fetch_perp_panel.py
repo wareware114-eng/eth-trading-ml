@@ -16,7 +16,16 @@ import requests
 BASE = "https://data.binance.vision/data/futures/um"
 UNIVERSE = ["BTCUSDT", "ETHUSDT", "XRPUSDT", "LTCUSDT", "BCHUSDT", "ADAUSDT", "LINKUSDT",
             "XLMUSDT", "TRXUSDT", "EOSUSDT", "SOLUSDT", "DOGEUSDT", "DOTUSDT", "UNIUSDT",
-            "AVAXUSDT", "MATICUSDT", "ATOMUSDT", "ETCUSDT", "FILUSDT", "NEARUSDT"]
+            "AVAXUSDT", "MATICUSDT", "ATOMUSDT", "ETCUSDT", "FILUSDT", "NEARUSDT",
+            # 追加検証用: 上場廃止銘柄 (LUNA, FTT, SRM, WAVES, OCEAN等) と往年の主要銘柄を含む拡張候補。
+            # 実際のメンバー入りは「上場1年以上+出来高>$10m」の時点条件で決まる。
+            "LUNAUSDT", "FTTUSDT", "SRMUSDT", "WAVESUSDT", "OCEANUSDT", "ZILUSDT", "ONTUSDT",
+            "IOTAUSDT", "BATUSDT", "ZRXUSDT", "OMGUSDT", "ALGOUSDT", "DASHUSDT", "ZECUSDT",
+            "XTZUSDT", "VETUSDT", "THETAUSDT", "XMRUSDT", "COMPUSDT", "SNXUSDT", "MKRUSDT",
+            "YFIUSDT", "SUSHIUSDT", "AAVEUSDT", "CRVUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT",
+            "CHZUSDT", "ENJUSDT", "GRTUSDT", "KSMUSDT", "FETUSDT", "INJUSDT", "SUIUSDT",
+            "ARBUSDT", "OPUSDT", "APTUSDT", "LDOUSDT", "STXUSDT", "IMXUSDT", "GMTUSDT",
+            "APEUSDT", "GALAUSDT", "DYDXUSDT", "BLURUSDT", "WLDUSDT", "SEIUSDT", "TIAUSDT"]
 
 
 def _zip_csv(content: bytes) -> pd.DataFrame:

@@ -20,7 +20,7 @@ COST = 0.0005
 MIN_QVOL = 10_000_000
 
 
-def weekly_strategy(fund: pd.DataFrame, close: pd.DataFrame, qvol: pd.DataFrame) -> pd.DataFrame:
+def weekly_strategy(fund: pd.DataFrame, close: pd.DataFrame, qvol: pd.DataFrame, frac: float = 1 / 3) -> pd.DataFrame:
     ret = np.log(close / close.shift(1))
     vol30 = ret.rolling(30).std()
     qmed30 = qvol.rolling(30).median()
@@ -38,7 +38,7 @@ def weekly_strategy(fund: pd.DataFrame, close: pd.DataFrame, qvol: pd.DataFrame)
         if len(elig) < 6:
             continue
         sig = sig[elig].sort_values()
-        k = max(1, len(elig) // 3)
+        k = max(1, int(len(elig) * frac))
         longs, shorts = sig.index[:k], sig.index[-k:]
         w = pd.Series(0.0, index=close.columns)
         for side, cols in [(1.0, longs), (-1.0, shorts)]:
@@ -87,13 +87,14 @@ def main():
     ap.add_argument("--qvol", default="data/processed/perp_qvol_daily.parquet")
     ap.add_argument("--out-csv", default="experiments/h2_weekly.csv")
     ap.add_argument("--out-result", default="experiments/h2_result.json")
+    ap.add_argument("--frac", type=float, default=1 / 3, help="ロング/ショートに使う分位 (1/3=三分位, 0.2=五分位)")
     a = ap.parse_args()
     fund = pd.read_parquet(a.funding); close = pd.read_parquet(a.close); qvol = pd.read_parquet(a.qvol)
     for df in (fund, close, qvol):
         df.index = pd.to_datetime(df.index)
     common = close.index.intersection(fund.index)
     fund, close, qvol = fund.loc[common], close.loc[common], qvol.loc[common]
-    wk = weekly_strategy(fund.sort_index(), close.sort_index(), qvol.sort_index())
+    wk = weekly_strategy(fund.sort_index(), close.sort_index(), qvol.sort_index(), frac=a.frac)
     Path(a.out_csv).parent.mkdir(parents=True, exist_ok=True)
     wk.to_csv(a.out_csv, index=False)
     oos = wk[wk["date"] >= "2024-01-01"]
