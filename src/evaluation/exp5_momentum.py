@@ -10,6 +10,13 @@
 
 使い方: python -m src.evaluation.exp5_momentum
 出力: experiments/exp5_results.csv, experiments/exp5_result.json
+
+注意 (2026-11-30 判明): 本モジュールの metrics は対数リターンを (1+pnl) で
+複利化するため、累積リターンと Buy&Hold 比較が系統的に過小になる
+(例: B&H の実価格比 +1,053% が +1.4% と表示される)。Sharpe は概ね妥当。
+経済的に正しい会計 (単純リターン) と判定曜日の位相感応度は
+docs/MODEL_SPEC.md 6.1/6.3 節を参照。過去の run 結果の再現性のため、
+本モジュールの計算自体は変更しない。
 """
 import argparse, json
 from pathlib import Path
