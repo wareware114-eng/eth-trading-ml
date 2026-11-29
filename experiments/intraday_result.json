@@ -1,0 +1,59 @@
+{
+  "exp_i1a": {
+    "har": {
+      "qlike": 0.4239322365331037,
+      "dm_vs_har": 0.0
+    },
+    "har_rs": {
+      "qlike": 0.41662116777448926,
+      "dm_vs_har": -2.2412359793605843
+    },
+    "har_intra": {
+      "qlike": 0.47457980433410285,
+      "dm_vs_har": 2.2756023147966293
+    },
+    "lgbm_intra": {
+      "qlike": 0.5553415882193253,
+      "dm_vs_har": 3.845730177884333
+    }
+  },
+  "exp_i1b": {
+    "n": 38558,
+    "qlike_persist": 0.9820178344865492,
+    "qlike_har_hourly": 1.0359934428728519,
+    "dm_har_vs_persist": 2.390039748405278
+  },
+  "exp_i2": {
+    "n_events": 82,
+    "n_buy": 41,
+    "n_sell": 41,
+    "open": {
+      "mean_shortfall_bp": -0.002931822565526677,
+      "mean_improvement_bp": 0.002931822565526677,
+      "improvement_ci90_halfwidth": 0.024576217015836767,
+      "improvement_second_half_bp": -0.01410385106706324,
+      "n": 82
+    },
+    "vwap": {
+      "mean_shortfall_bp": -11.727841321496799,
+      "mean_improvement_bp": 11.727841321496799,
+      "improvement_ci90_halfwidth": 41.75712850776326,
+      "improvement_second_half_bp": -2.7364241124892636,
+      "n": 82
+    },
+    "h08": {
+      "mean_shortfall_bp": -3.56565781985106,
+      "mean_improvement_bp": 3.56565781985106,
+      "improvement_ci90_halfwidth": 34.42294002768515,
+      "improvement_second_half_bp": -6.7448097960972095,
+      "n": 82
+    },
+    "h16": {
+      "mean_shortfall_bp": -21.623000113295003,
+      "mean_improvement_bp": 21.623000113295003,
+      "improvement_ci90_halfwidth": 58.984123035740566,
+      "improvement_second_half_bp": 0.653656630552544,
+      "n": 82
+    }
+  }
+}
