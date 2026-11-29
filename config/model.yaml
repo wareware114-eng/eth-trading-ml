@@ -1,0 +1,40 @@
+# モデル設定 (MVP: LightGBM主軸)
+model_version: mvp-lgbm-v1
+target:
+  primary_horizon_h: 1
+  secondary_horizon_h: 4
+  regression: log_return_1h_fwd
+  classification: direction_1h_fwd  # 1 if fwd return > 0 else 0
+  flat_threshold: 0.0
+lightgbm:
+  regression:
+    objective: regression
+    metric: rmse
+    learning_rate: 0.05
+    num_leaves: 31
+    feature_fraction: 0.9
+    bagging_fraction: 0.9
+    bagging_freq: 1
+    verbose: -1
+  classification:
+    objective: binary
+    metric: binary_logloss
+    learning_rate: 0.05
+    num_leaves: 31
+    feature_fraction: 0.9
+    bagging_fraction: 0.9
+    bagging_freq: 1
+    verbose: -1
+validation:
+  method: walk_forward
+  initial_train_days: 730
+  test_days: 90
+  step_days: 90
+  embargo_h: 4   # ラベル(最大4h)と重なる期間を除外
+trading:
+  fee_rate: 0.001      # 0.1% / trade (MVP仮定, 実取引所に合わせて変更)
+  slippage_rate: 0.0005
+  threshold: 0.0       # pred_return がこれを超えたらロング, 未満でノーポジ (MVP)
+mlflow:
+  experiment_name: eth_mvp
+  tracking_uri: ./mlruns

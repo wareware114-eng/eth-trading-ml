@@ -1,0 +1,18 @@
+# データ取得設定
+exchange: binance
+quote: USDT
+symbols:
+  primary: ETH/USDT
+  cross: BTC/USDT   # ETH/BTC, Cross-Asset特徴量用
+timeframe: 1h
+since: "2020-01-01"
+timezone: UTC
+storage:
+  format: parquet
+  compression: zstd
+  raw_dir: data/raw
+  processed_dir: data/processed
+# 将来追加 (Phase 3+): macro (S&P500, USD/JPY, US10Y), derivatives, on-chain
+macro:
+  enabled: false
+  symbols: ["^GSPC", "JPY=X", "^TNX"]

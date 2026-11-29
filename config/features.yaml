@@ -1,0 +1,30 @@
+# 特徴量設定 (MVP)
+windows:
+  ma: [7, 24, 72, 168]
+  ema: [12, 26]
+  rsi: 14
+  atr: 14
+  volatility: [24, 72]
+  bollinger: 20
+feature_sets:
+  mvp:
+    - log_return_1h
+    - log_return_24h
+    - realized_vol_24h
+    - realized_vol_72h
+    - ma_ratio_7_24
+    - ma_ratio_24_72
+    - ema_diff_ratio
+    - rsi_14
+    - atr_ratio
+    - macd_ratio
+    - bb_position
+    - volume_change_24h
+    - volume_ma_ratio
+    - high_low_range
+    - btc_log_return_1h
+    - btc_log_return_24h
+    - eth_btc_return_diff
+leak_guard:
+  # 特徴量は available_at 以前のデータのみで計算する
+  enforce_available_at: true
