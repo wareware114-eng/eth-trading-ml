@@ -77,15 +77,19 @@ def walk_forward(daily: pd.DataFrame, min_train: int = 365) -> pd.DataFrame:
             A = np.c_[np.ones(len(idx)), X[idx]]
             coef, *_ = np.linalg.lstsq(A, y[idx + 1], rcond=None)
             if has_lgb:
+                # 対数分散を予測する (分散そのものだとゼロ近傍予測でQLIKEが爆発するため)
                 idx = np.arange(22, t - 1)
                 lgbm = lgb.LGBMRegressor(n_estimators=200, learning_rate=0.05, num_leaves=15, verbose=-1)
-                lgbm.fit(X[idx], y[idx + 1])
+                lgbm.fit(X[idx], np.log(y[idx + 1]))
         ewma_var = 0.94 * ewma_var + 0.06 * y[t]
         pred = {"naive": y[t], "ewma": ewma_var}
         if coef is not None:
             pred["har"] = float(np.r_[1.0, X[t]] @ coef)
         if lgbm is not None:
-            pred["lgbm"] = float(lgbm.predict(X[t].reshape(1, -1))[0])
+            pred["lgbm"] = float(np.exp(lgbm.predict(X[t].reshape(1, -1))[0]))
+        # 全モデル共通フロア: 学習済み履歴の分散1パーセンタイル未満にはしない
+        floor = float(np.percentile(y[:t], 1)) if t > 100 else 1e-10
+        pred = {k: max(v, floor) for k, v in pred.items()}
         row = {"date": daily["date"].iloc[t + 1], "actual_var": y[t + 1], "ret_next": daily["ret"].iloc[t + 1]}
         for k, v in pred.items():
             row[f"pred_{k}"] = max(float(v), 1e-10)
