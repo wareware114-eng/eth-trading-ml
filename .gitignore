@@ -10,3 +10,5 @@ models/*.pkl
 mlruns/
 experiments/*.csv
 .DS_Store
+
+data/cache/**/*.parquet

@@ -50,17 +50,37 @@ def _download_zip_csv(url: str):
         return _parse_kline_csv(z.read(z.namelist()[0]))
 
 
-def fetch_binance_vision(symbol: str, timeframe: str, since: str) -> pd.DataFrame:
+def _cached_download(url: str, cache_path, use_cache: bool, stats: dict):
+    """月次(確定済み)・日次(過去日)ファイルは不変なので Parquet でキャッシュし再利用する。
+    キャッシュ先: data/cache/binance_vision/<PAIR>_<tf>/monthly_YYYY-MM.parquet 等。
+    Drive上のプロジェクトに置かれるため、Colabを再起動しても残る。"""
+    if use_cache and cache_path is not None and Path(cache_path).exists():
+        stats["cache_hits"] += 1
+        return pd.read_parquet(cache_path)
+    df = _download_zip_csv(url)
+    if df is not None:
+        stats["downloads"] += 1
+        if use_cache and cache_path is not None:
+            Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
+            df.to_parquet(cache_path, compression="zstd", index=False)
+    return df
+
+
+def fetch_binance_vision(symbol: str, timeframe: str, since: str,
+                         cache_dir="data/cache/binance_vision", use_cache: bool = True) -> pd.DataFrame:
     if timeframe != "1h":
         raise ValueError("binance_vision path currently supports 1h only")
     pair = symbol.replace("/", "")
     start = date.fromisoformat(since)
     today = date.today()
+    stats = {"cache_hits": 0, "downloads": 0}
+    base = Path(cache_dir) / f"{pair}_{timeframe}" if use_cache else None
     frames = []
     y, m = start.year, start.month
     while (y, m) < (today.year, today.month):
         url = f"{VISION}/monthly/klines/{pair}/{timeframe}/{pair}-{timeframe}-{y:04d}-{m:02d}.zip"
-        df = _download_zip_csv(url)
+        cp = base / f"monthly_{y:04d}-{m:02d}.parquet" if base else None
+        df = _cached_download(url, cp, use_cache, stats)
         if df is not None:
             frames.append(df)
         m = m + 1 if m < 12 else 1
@@ -68,10 +88,12 @@ def fetch_binance_vision(symbol: str, timeframe: str, since: str) -> pd.DataFram
     d = date(today.year, today.month, 1)
     while d < today:
         url = f"{VISION}/daily/klines/{pair}/{timeframe}/{pair}-{timeframe}-{d.isoformat()}.zip"
-        df = _download_zip_csv(url)
+        cp = base / f"daily_{d.isoformat()}.parquet" if base else None
+        df = _cached_download(url, cp, use_cache, stats)
         if df is not None:
             frames.append(df)
         d += timedelta(days=1)
+    print(f"cache: hits={stats['cache_hits']}, downloads={stats['downloads']}")
     if not frames:
         raise RuntimeError("Binance Vision returned no data")
     return pd.concat(frames, ignore_index=True)
@@ -102,10 +124,10 @@ def fetch_coinbase(symbol: str, timeframe: str, since: str) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def fetch(symbol, timeframe, since, source="auto"):
+def fetch(symbol, timeframe, since, source="auto", cache_dir="data/cache/binance_vision", use_cache=True):
     if source in ("auto", "binance_vision"):
         try:
-            raw = fetch_binance_vision(symbol, timeframe, since)
+            raw = fetch_binance_vision(symbol, timeframe, since, cache_dir=cache_dir, use_cache=use_cache)
             print("source: binance_vision")
         except Exception as e:
             if source == "binance_vision":
@@ -134,9 +156,11 @@ def main():
     ap.add_argument("--since", default="2020-01-01")
     ap.add_argument("--source", default="auto", choices=["auto", "binance_vision", "coinbase"])
     ap.add_argument("--exchange", default=None, help="compat, unused")
+    ap.add_argument("--cache-dir", default="data/cache/binance_vision")
+    ap.add_argument("--no-cache", action="store_true", help="キャッシュを使わず全件ダウンロードする")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    df = fetch(a.symbol, a.timeframe, a.since, a.source)
+    df = fetch(a.symbol, a.timeframe, a.since, a.source, cache_dir=a.cache_dir, use_cache=not a.no_cache)
     out = Path(a.out or f"data/raw/{a.symbol.replace('/', '_')}_{a.timeframe}.parquet")
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out, compression="zstd", index=False)
