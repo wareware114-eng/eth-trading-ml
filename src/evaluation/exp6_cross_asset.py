@@ -61,7 +61,10 @@ def test_a(panel: pd.DataFrame) -> dict:
 def test_b(panel: pd.DataFrame) -> dict:
     ret7 = np.log(panel / panel.shift(7))
     fwd7 = np.log(panel.shift(-7) / panel)
-    others = (ret7.sum(axis=1) - ret7).div(len(panel.columns) - 1)  # 他銘柄平均
+    R = ret7.values
+    S = np.nansum(R, axis=1, keepdims=True)
+    C = np.sum(~np.isnan(R), axis=1, keepdims=True)
+    others = pd.DataFrame((S - R) / np.maximum(C - 1, 1), index=ret7.index, columns=ret7.columns)  # 他銘柄平均
     idx = ret7.index[::7]
     results = {}
     for name, sig in [("spillover", others), ("own_momentum", ret7)]:
@@ -70,11 +73,12 @@ def test_b(panel: pd.DataFrame) -> dict:
             if d not in sig.index or d not in fwd7.index:
                 continue
             s = sig.loc[d].dropna()
-            f = fwd7.loc[d]
-            if len(s) < 6 or f.isna().any():
+            f = fwd7.loc[d].dropna()
+            s = s[s.index.isin(f.index)]
+            if len(s) < 6:
                 continue
             top = set(s.nlargest(3).index); bot = set(s.nsmallest(3).index)
-            r = f[top].mean() - f[bot].mean()
+            r = f[list(top)].mean() - f[list(bot)].mean()
             turn = len(top.symmetric_difference(prev)) / 3 if prev else 2.0
             rets.append(r - turn * COST)
             prev = top

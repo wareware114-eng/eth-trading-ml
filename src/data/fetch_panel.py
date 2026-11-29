@@ -5,6 +5,7 @@
 """
 import sys
 from pathlib import Path
+import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -17,7 +18,9 @@ def main():
     for sym in UNIVERSE:
         pair = sym.replace("USDT", "/USDT")
         df = fetch_binance_vision(pair, "1h", "2020-01-01", cache_dir="data/cache/binance_vision")
-        ts = pd.to_datetime(df["timestamp_ms"], unit="us", utc=True)
+        v = df["timestamp_ms"].astype("int64").values
+        v = np.where(v > 10**15, v, v * 1000)  # ms/µs混在を µs に統一
+        ts = pd.to_datetime(v, unit="us", utc=True)
         cols[sym] = pd.Series(df["close"].values, index=ts).resample("1D").last()
         print(sym, len(cols[sym]))
     panel = pd.DataFrame(cols)
